@@ -1,0 +1,21 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    # Behaviour comes from WSC_MATOMO_AI_* env vars, read when the service is created
+    WSC\SuluMatomoBundle\Config\TrackingConfig:
+        factory: ['WSC\SuluMatomoBundle\Config\TrackingConfig', 'fromEnvironment']
+
+    WSC\SuluMatomoBundle\Tracking\AiBotTracker:
+        arguments:
+            $httpClient: '@?http_client'
+
+    WSC\SuluMatomoBundle\Tracking\TrackingTargetResolver:
+        arguments:
+            $targets: '%wsc_sulu_matomo.targets%'
+
+    WSC\SuluMatomoBundle\EventListener\MatomoTrackingListener:
+        arguments:
+            $suluContext: '%sulu.context%'
+            $logger: '@?monolog.logger'

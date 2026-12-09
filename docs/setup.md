@@ -1,0 +1,97 @@
+# Einrichtung und Betrieb
+
+## Konfiguration
+
+Zwei Quellen, bewusst getrennt (Begründung in `architecture.md`):
+
+### Verhalten: Umgebungsvariablen
+
+Auch der HTTP-Cache liest sie, daher keine Bundle-Konfiguration.
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `WSC_MATOMO_AI_ENABLED` | `0` | Globaler Schalter (`1`, `true`, `on`) |
+| `WSC_MATOMO_AI_SOURCE` | `sulu` | Wert des Matomo-Parameters `source` |
+| `WSC_MATOMO_AI_TIMEOUT` | `2` | Timeout und Maximaldauer des Matomo-Requests in Sekunden |
+| `WSC_MATOMO_AI_ADDITIONAL_USER_AGENTS` | leer | Weitere Kennungen, kommagetrennt (Wortgrenzen-Match, ohne Groß/Klein) |
+| `WSC_MATOMO_AI_IGNORED_USER_AGENTS` | leer | Kennungen aus der Standardliste, die nicht getrackt werden |
+| `WSC_MATOMO_AI_EXCLUDED_PATHS` | `^/admin(/\|$),^/_(wdt\|profiler\|fragment)` | Regex-Muster (Komma-getrennt) für Pfade ohne Tracking. Ungültige Muster werden verworfen |
+
+Standardliste: `ChatGPT-User`, `MistralAI-User`, `Gemini-Deep-Research`, `Claude-User`, `Perplexity-User`,
+`Google-GeminiNotebook`, `Google-NotebookLM` (entspricht `plugins/BotTracking/BotDetector.php` in Matomo 5).
+
+### Ziele: Bundle-Konfiguration
+
+Auflösung: Webspace-Eintrag → Host-Eintrag → `default_site_id` + `tracking_url`. Ein Eintrag ohne eigene
+`tracking_url` nutzt die Standard-URL. Ohne Site-ID oder mit ungültiger URL wird nicht getrackt. Ein konfigurierter
+Webspace ohne gültige URL fällt **nicht** auf die Standard-Site zurück.
+
+## Verhalten und Grenzen
+
+- **Nach einer Änderung der Ziele** die gecachten Seiten leeren (`bin/console cache:clear` bzw. Cache-Invalidierung):
+  Das Ziel steckt als interner Header in der gecachten Antwort.
+- Die internen Header `X-WSC-Matomo-Site-Id` und `X-WSC-Matomo-Url` verlassen den Cache nie.
+- **Varnish** oder ein anderer Proxy vor PHP: Treffer beantwortet der Proxy, PHP sieht sie nicht. Dort wird nur
+  getrackt, was durchgereicht wird (Kernel-Listener). Für Treffer müsste das Tracking im Proxy oder über dessen Logs
+  laufen.
+- Der Versand nutzt `register_shutdown_function` (Cache) bzw. `kernel.terminate`. Mit PHP-FPM wird der Client vorher
+  über `fastcgi_finish_request()` freigegeben. Bei anderen SAPIs kann der Client bis zum Ende des Matomo-Requests
+  (höchstens `WSC_MATOMO_AI_TIMEOUT`) warten.
+- Fehler: im Cache per `error_log` (Präfix `[wsc/sulu-matomo-bundle]`), im Kernel über den Monolog-Logger.
+
+## Entwicklung
+
+Kein PHP auf dem Host nötig, alles läuft im DDEV-Testprojekt (`~/Entwicklungsumgebung/ddev/sulu-bundles`).
+
+```bash
+# Quellcode spiegeln (nie im DDEV editieren)
+rsync -a --delete --exclude .git --exclude .idea --exclude vendor --exclude composer.lock \
+  --exclude .phpunit.cache --exclude .php-cs-fixer.cache \
+  ~/Entwicklungsumgebung/Forgejou/Sulu-Bundles/wsc_sulubundle_matomo/ \
+  ~/Entwicklungsumgebung/ddev/sulu-bundles/packages/wsc_sulubundle_matomo/
+
+cd ~/Entwicklungsumgebung/ddev/sulu-bundles
+ddev exec 'cd packages/wsc_sulubundle_matomo && composer update && composer cs-check && composer phpstan && composer test'
+```
+
+### Integrationstest
+
+```bash
+cd ~/Entwicklungsumgebung/ddev/sulu-bundles
+ddev exec packages/wsc_sulubundle_matomo/tests/Integration/run.sh
+```
+
+Der Test startet einen Mock-Matomo (`php -S`, protokolliert Requests) und den echten Sulu-Kernel des Testprojekts
+(`TestKernel`, `APP_ENV=prod` mit `SuluHttpCache` und `APP_ENV=dev` ohne Cache) und prüft per `curl`:
+
+- Bot-Erstaufruf (Cache MISS) und Zweitaufruf (Cache HIT): je genau ein Request mit `idsite`, `rec`, `recMode`, `ua`,
+  `url`, `http_status`, `source`
+- Browser, Googlebot, Admin-Pfad, POST, XHR, JSON-Accept: kein Request
+- interne Header nie in der Antwort
+- Matomo nicht erreichbar bzw. 5 s langsam bei 1 s Timeout: Antwort an den Bot unbeeinträchtigt, Fehler im Log
+- Dev ohne Cache: Kernel-Listener allein, genau ein Request je Aufruf
+
+Das Testprojekt wird nur gelesen. Der Test nutzt `var/cache/matomo-test` und `var/matomo-test-share` und räumt beide
+am Ende weg. Der PHP-Built-in-Server ist single-threaded und schließt Antworten ohne `Content-Length` erst am
+Skriptende; der Test misst deshalb bei der 404-Seite die Zeit bis zum ersten Byte. Unter PHP-FPM ist dieses Verhalten
+nicht geprüft (siehe `STATUS.md`).
+
+### Echtes Matomo prüfen
+
+```bash
+# .env.local des Projekts: WSC_MATOMO_AI_ENABLED=1, tracking_url und site_id in wsc_sulu_matomo.yaml, Cache leeren
+curl -A "ChatGPT-User/1.0" https://www.example.com/   # zweimal: Fehlschlag und Treffer
+```
+
+Die Aufrufe erscheinen nach kurzer Zeit in den AI-Berichten der Site (Matomo ≥ 5.8).
+
+### Lokale Matomo-Instanz (DDEV)
+
+Projekt `~/Entwicklungsumgebung/ddev/matomo-sulu` (Matomo 6.0.0, Docroot `matomo`, https://matomo-sulu.ddev.site,
+Site-ID 1 „Sulu Test“). Der Admin-Zugang steht nicht im Repo. Aus dem Sulu-Testprojekt erreichbar:
+
+```bash
+cd ~/Entwicklungsumgebung/ddev/matomo-sulu && ddev start
+# Bot-Abrufe ansehen:
+ddev mysql -e "select bot_name,http_status_code,response_size_bytes,source from matomo_log_bot_request"
+```
