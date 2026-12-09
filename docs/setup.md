@@ -84,3 +84,14 @@ curl -A "ChatGPT-User/1.0" https://www.example.com/   # zweimal: Fehlschlag und 
 ```
 
 Die Aufrufe erscheinen nach kurzer Zeit in den AI-Berichten der Site (Matomo ≥ 5.8).
+
+### Lokale Matomo-Instanz (DDEV)
+
+Projekt `~/Entwicklungsumgebung/ddev/matomo-sulu` (Matomo 6.0.0, Docroot `matomo`, https://matomo-sulu.ddev.site,
+Site-ID 1 „Sulu Test“). Der Admin-Zugang steht nicht im Repo. Aus dem Sulu-Testprojekt erreichbar:
+
+```bash
+cd ~/Entwicklungsumgebung/ddev/matomo-sulu && ddev start
+# Bot-Abrufe ansehen:
+ddev mysql -e "select bot_name,http_status_code,response_size_bytes,source from matomo_log_bot_request"
+```
