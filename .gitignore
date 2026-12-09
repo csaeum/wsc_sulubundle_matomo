@@ -1,0 +1,28 @@
+# Abhängigkeiten
+/vendor/
+/node_modules/
+
+# Das Bundle ist eine Bibliothek und committet kein Lock-File
+# (siehe CICD-Actions.md: „composer update statt install")
+/composer.lock
+
+# Symfony / Cache
+/var/
+/.env.local
+/.env.*.local
+
+# PHPUnit
+/.phpunit.cache/
+/.phpunit.result.cache
+/phpunit.xml.bak
+
+# php-cs-fixer
+/.php-cs-fixer.cache
+
+# PHPStorm: Projektverzeichnis .idea/ wird bewusst getrackt (Projektstandards),
+# nur Module-Dateien und lokale Artefakte werden ignoriert
+*.iml
+
+# Betriebssystem
+.DS_Store
+Thumbs.db

@@ -1,0 +1,22 @@
+# Controls the content of the release package (git archive).
+# Package content: composer.json, src/, LICENSE and README.md - nothing else.
+
+/tests/                 export-ignore
+/docs/                  export-ignore
+/.forgejo/              export-ignore
+/.github/               export-ignore
+/.idea/                 export-ignore
+
+# Project working documentation
+/AGENTS.md              export-ignore
+/CLAUDE.md              export-ignore
+/Projekt.md             export-ignore
+/STATUS.md              export-ignore
+
+# Tool configuration
+/.gitignore             export-ignore
+/.gitattributes         export-ignore
+/.php-cs-fixer.dist.php export-ignore
+/phpstan.neon           export-ignore
+/phpunit.xml            export-ignore
+/composer.lock          export-ignore
