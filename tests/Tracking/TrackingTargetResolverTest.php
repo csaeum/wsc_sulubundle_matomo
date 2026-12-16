@@ -16,7 +16,9 @@ namespace WSC\SuluMatomoBundle\Tests\Tracking;
 use PHPUnit\Framework\TestCase;
 use Sulu\Component\Webspace\Analyzer\RequestAnalyzerInterface;
 use Sulu\Component\Webspace\Webspace;
+use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\HttpFoundation\Request;
+use WSC\SuluMatomoBundle\DependencyInjection\Configuration;
 use WSC\SuluMatomoBundle\Tracking\TrackingTargetResolver;
 
 final class TrackingTargetResolverTest extends TestCase
@@ -49,6 +51,23 @@ final class TrackingTargetResolverTest extends TestCase
         }
 
         return new TrackingTargetResolver($targets, $analyzer);
+    }
+
+    public function testResolvesWebspaceWithHyphenAndHostWithHyphenFromProcessedConfig(): void
+    {
+        $targets = (new Processor())->processConfiguration(new Configuration(), [[
+            'tracking_url' => 'https://matomo.example.com',
+            'webspaces' => ['my-website' => ['site_id' => 7]],
+            'hosts' => ['my-shop.example.com' => ['site_id' => 8]],
+        ]]);
+
+        $byWebspace = $this->resolver('my-website', $targets)->resolve(Request::create('https://www.example.com/'));
+        self::assertNotNull($byWebspace);
+        self::assertSame(7, $byWebspace->siteId);
+
+        $byHost = $this->resolver(null, $targets)->resolve(Request::create('https://my-shop.example.com/'));
+        self::assertNotNull($byHost);
+        self::assertSame(8, $byHost->siteId);
     }
 
     public function testWebspaceEntryUsesDefaultUrl(): void

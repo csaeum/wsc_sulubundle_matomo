@@ -57,6 +57,8 @@ final class Configuration implements ConfigurationInterface
         $node = new ArrayNodeDefinition($name);
         $node
             ->info($info)
+            // Webspace-Keys und Hosts enthalten "-" bzw. ".", Symfony würde "-" sonst zu "_" umschreiben.
+            ->normalizeKeys(false)
             ->useAttributeAsKey('key')
             ->arrayPrototype()
                 ->children()
