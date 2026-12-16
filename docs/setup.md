@@ -26,6 +26,9 @@ Auflösung: Webspace-Eintrag → Host-Eintrag → `default_site_id` + `tracking_
 `tracking_url` nutzt die Standard-URL. Ohne Site-ID oder mit ungültiger URL wird nicht getrackt. Ein konfigurierter
 Webspace ohne gültige URL fällt **nicht** auf die Standard-Site zurück.
 
+Webspace-Keys und Hosts werden unverändert übernommen, auch mit `-` und `.` (z. B. `my-website`,
+`shop.example.com`). Der Key muss genau dem Webspace-Key aus der Sulu-Webspace-XML entsprechen.
+
 ## Verhalten und Grenzen
 
 - **Nach einer Änderung der Ziele** die gecachten Seiten leeren (`bin/console cache:clear` bzw. Cache-Invalidierung):

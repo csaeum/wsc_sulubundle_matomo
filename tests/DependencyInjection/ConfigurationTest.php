@@ -58,6 +58,18 @@ final class ConfigurationTest extends TestCase
         self::assertSame(['site_id' => 3, 'tracking_url' => null], $config['hosts']['shop.example.com']);
     }
 
+    public function testKeepsWebspaceAndHostKeysUnchanged(): void
+    {
+        $config = $this->process([[
+            'webspaces' => ['my-website' => ['site_id' => 1]],
+            'hosts' => ['shop.example.com' => ['site_id' => 3], 'my-shop.example.com' => ['site_id' => 4]],
+        ]]);
+
+        self::assertSame(['my-website'], array_keys($config['webspaces']));
+        self::assertSame(['shop.example.com', 'my-shop.example.com'], array_keys($config['hosts']));
+        self::assertSame(1, $config['webspaces']['my-website']['site_id']);
+    }
+
     /**
      * @param array<string, mixed> $config
      */
