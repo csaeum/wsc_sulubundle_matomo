@@ -98,3 +98,34 @@ cd ~/Entwicklungsumgebung/ddev/matomo-sulu && ddev start
 # Bot-Abrufe ansehen:
 ddev mysql -e "select bot_name,http_status_code,response_size_bytes,source from matomo_log_bot_request"
 ```
+
+### Produktiv-Matomo (Abnahme 2026-12-16)
+
+Abnahme gegen die Produktiv-Instanz `https://matomo.example.com` (Site-ID 1, Issue #10).
+Konfiguration des Laufs:
+
+```yaml
+wsc_sulu_matomo:
+    tracking_url: 'https://matomo.example.com'
+    webspaces:
+        website: { site_id: 1 }
+```
+
+```
+WSC_MATOMO_AI_ENABLED=1
+WSC_MATOMO_AI_SOURCE=sulu-test   # Test-Einträge bleiben in Matomo als Test erkennbar
+WSC_MATOMO_AI_TIMEOUT=5
+```
+
+Der Lauf nutzt den `TestKernel` des Integrationstests (`APP_ENV=prod`, `SuluHttpCache`) mit
+`WSC_TEST_MATOMO_URL` und `WSC_TEST_SITE_ID` statt des Mock-Matomo. Aufrufe mit Host `sulu-bundles.ddev.site`:
+
+| Aufruf | Cache | Ergebnis in Matomo |
+|---|---|---|
+| `ChatGPT-User`, 1. Aufruf | miss, store | 1 Eintrag |
+| `ChatGPT-User`, 2. Aufruf | fresh (Treffer) | 1 weiterer Eintrag |
+| Browser, Googlebot | – | keiner |
+
+In den AI-Berichten (Matomo ≥ 5.8) sind die Einträge an `source = sulu-test` und dem Host
+`sulu-bundles.ddev.site` erkennbar. Test-Einträge lassen sich nur in Matomo selbst löschen. Für einen weiteren
+Lauf immer `WSC_MATOMO_AI_SOURCE` auf einen eigenen Wert setzen, damit die Produktiv-Statistik nicht verfälscht wird.
